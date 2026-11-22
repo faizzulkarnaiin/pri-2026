@@ -9,7 +9,7 @@ import HeroImage from "./hero-image";
 
 const FORM_URL =
   "https://docs.google.com/forms/d/e/1FAIpQLSdLcQU9zqzMXFgdEzdM7rOPWxIiJMjB2MY-GBCSEkj8xphTqA/viewform?usp=publish-editor";
-const HERO_IMAGE = "/images/banner.jpg";
+const HERO_IMAGE = "/images/BANNER PRI -new.png";
 const WA_URL = "https://wa.me/60175693970";
 const IG_URL =
   "https://www.instagram.com/pestarakyatuum?igsi=MWdpcDZjamV3bml1bA==";
