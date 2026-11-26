@@ -746,9 +746,9 @@ export default function Home() {
               >
                 {/* Fallback kalau gambar gagal */}
                 <div className="absolute inset-0 flex flex-col items-center justify-center text-center text-[#f6f0df]">
-                  <span className="text-[11px] font-extrabold uppercase tracking-[.3em] opacity-70">
-                    Road to
-                  </span>
+                  {/* <span className="text-[11px] font-extrabold uppercase tracking-[.3em] opacity-70">
+                    
+                  </span> */}
                   <span className="mt-1 text-5xl font-black leading-none md:text-6xl">
                     PRI
                   </span>
@@ -770,7 +770,7 @@ export default function Home() {
               </span>
 
               <h1 className="mt-3 text-[34px] font-black leading-[1.05] text-[#2c2013] md:text-5xl lg:text-[56px]">
-                Road to <span className="text-[#8c1f2b]">Pesta Rakyat</span>{" "}
+                 <span className="text-[#8c1f2b]">Pesta Rakyat</span>{" "}
                 Indonesia 2026
               </h1>
 
