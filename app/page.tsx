@@ -109,7 +109,7 @@ const TIERS: Tier[] = [
     theme: "maroon",
     people: 1,
     vip: true,
-    soldOut: true,
+    // soldOut: true,
     perkTitle: "What you get",
     perks: ["Snack", "Mineral water", "Merchandise"],
   },
