@@ -30,6 +30,7 @@ type Tier = {
   bonus?: boolean; // bubble "+1"
   vip?: boolean;
   featured?: boolean; // kartu disorot
+  soldOut?: boolean; // true = tampil SOLD OUT & tombol tidak bisa diklik
   ribbon?: string;
   perkTitle: string;
   perks: string[];
@@ -108,12 +109,9 @@ const TIERS: Tier[] = [
     theme: "maroon",
     people: 1,
     vip: true,
+    soldOut: true,
     perkTitle: "What you get",
-    perks: [
-      "Snack",
-      "Mineral water",
-      "Merchandise",
-    ],
+    perks: ["Snack", "Mineral water", "Merchandise"],
   },
   {
     id: "gandengan",
@@ -376,18 +374,22 @@ function AvatarGroup({ tier }: { tier: Tier }) {
 
 function TicketCard({ tier }: { tier: Tier }) {
   const t = THEMES[tier.theme];
+  const sold = !!tier.soldOut;
 
   return (
     <article
-      className={`group relative flex flex-col overflow-hidden rounded-3xl border-2 bg-[#f6f0df] transition duration-300 md:hover:-translate-y-1 ${t.border} ${
-        tier.featured
-          ? "shadow-[0_0_0_4px_rgba(212,160,60,.55),0_26px_50px_-18px_rgba(212,160,60,.45)]"
-          : "shadow-[0_22px_44px_-22px_rgba(0,0,0,.85)]"
+      aria-disabled={sold || undefined}
+      className={`group relative flex flex-col overflow-hidden rounded-3xl border-2 bg-[#f6f0df] transition duration-300 ${t.border} ${
+        sold
+          ? "shadow-[0_22px_44px_-22px_rgba(0,0,0,.85)]"
+          : tier.featured
+            ? "shadow-[0_0_0_4px_rgba(212,160,60,.55),0_26px_50px_-18px_rgba(212,160,60,.45)] md:hover:-translate-y-1"
+            : "shadow-[0_22px_44px_-22px_rgba(0,0,0,.85)] md:hover:-translate-y-1"
       }`}
     >
       <div className={t.tumpal} />
 
-      {tier.ribbon && (
+      {tier.ribbon && !sold && (
         <div
           className={`px-4 py-1.5 text-center text-[11px] font-extrabold uppercase tracking-[.14em] text-[#f6f0df] ${t.ribbon}`}
         >
@@ -395,7 +397,18 @@ function TicketCard({ tier }: { tier: Tier }) {
         </div>
       )}
 
-      <div className="flex flex-1 flex-col gap-5 p-5 lg:p-6">
+      {sold && (
+        <div className="bg-[#3a2c1e] px-4 py-1.5 text-center text-[11px] font-extrabold uppercase tracking-[.14em] text-[#f6f0df]">
+          Sold out
+        </div>
+      )}
+
+      {/* Isi kartu (dipudarkan kalau sold out) */}
+      <div
+        className={`flex flex-1 flex-col gap-5 p-5 lg:p-6 ${
+          sold ? "opacity-45 grayscale" : ""
+        }`}
+      >
         <div className="flex flex-col gap-4">
           <AvatarGroup tier={tier} />
 
@@ -455,13 +468,17 @@ function TicketCard({ tier }: { tier: Tier }) {
       </div>
 
       <div className="flex flex-col gap-4 p-5 lg:p-6">
-        <div>
+        <div className={sold ? "opacity-45 grayscale" : ""}>
           <span className="text-[11px] font-extrabold uppercase tracking-[.2em] text-[#4a3d2c]/70">
             Price
           </span>
 
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <p className="flex items-baseline gap-1.5 text-[#2c2013]">
+            <p
+              className={`flex items-baseline gap-1.5 text-[#2c2013] ${
+                sold ? "line-through decoration-2" : ""
+              }`}
+            >
               <span className="text-xl font-black">RM</span>
               <span className="text-[56px] font-black leading-none">
                 {tier.price}
@@ -483,16 +500,40 @@ function TicketCard({ tier }: { tier: Tier }) {
           </div>
         </div>
 
-        <a
-          href={tier.formUrl ?? FORM_URL}
-          target="_blank"
-          rel="noopener noreferrer"
-          className={`inline-flex min-h-[54px] w-full items-center justify-center gap-2.5 rounded-xl px-7 text-sm font-extrabold uppercase tracking-wide text-[#f6f0df] shadow-[0_4px_0_rgba(0,0,0,.25)] transition hover:-translate-y-0.5 hover:brightness-110 active:translate-y-0.5 active:shadow-none ${t.btn}`}
-        >
-          <TicketIcon className="h-5 w-5" />
-          Buy Ticket
-        </a>
+        {sold ? (
+          <button
+            type="button"
+            disabled
+            aria-disabled="true"
+            className="inline-flex min-h-[54px] w-full cursor-not-allowed items-center justify-center gap-2.5 rounded-xl bg-[#3a2c1e]/25 px-7 text-sm font-extrabold uppercase tracking-wide text-[#4a3d2c]/70"
+          >
+            <TicketIcon className="h-5 w-5" />
+            Sold Out
+          </button>
+        ) : (
+          <a
+            href={tier.formUrl ?? FORM_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className={`inline-flex min-h-[54px] w-full items-center justify-center gap-2.5 rounded-xl px-7 text-sm font-extrabold uppercase tracking-wide text-[#f6f0df] shadow-[0_4px_0_rgba(0,0,0,.25)] transition hover:-translate-y-0.5 hover:brightness-110 active:translate-y-0.5 active:shadow-none ${t.btn}`}
+          >
+            <TicketIcon className="h-5 w-5" />
+            Buy Ticket
+          </a>
+        )}
       </div>
+
+      {/* Stempel SOLD OUT */}
+      {sold && (
+        <div
+          className="pointer-events-none absolute inset-0 z-20 grid place-items-center"
+          aria-hidden
+        >
+          <span className="-rotate-12 rounded-xl border-4 border-[#8c1f2b] bg-[#f6f0df]/90 px-6 py-2 text-4xl font-black uppercase tracking-[.12em] text-[#8c1f2b] shadow-[0_10px_30px_-10px_rgba(0,0,0,.6)] sm:text-[34px] xl:text-3xl">
+            Sold Out
+          </span>
+        </div>
+      )}
     </article>
   );
 }
@@ -747,9 +788,6 @@ export default function Home() {
               >
                 {/* Fallback kalau gambar gagal */}
                 <div className="absolute inset-0 flex flex-col items-center justify-center text-center text-[#f6f0df]">
-                  {/* <span className="text-[11px] font-extrabold uppercase tracking-[.3em] opacity-70">
-                    
-                  </span> */}
                   <span className="mt-1 text-5xl font-black leading-none md:text-6xl">
                     PRI
                   </span>
@@ -771,7 +809,7 @@ export default function Home() {
               </span>
 
               <h1 className="mt-3 text-[34px] font-black leading-[1.05] text-[#2c2013] md:text-5xl lg:text-[56px]">
-                 <span className="text-[#8c1f2b]">Pesta Rakyat</span>{" "}
+                <span className="text-[#8c1f2b]">Pesta Rakyat</span>{" "}
                 Indonesia 2026
               </h1>
 
@@ -832,11 +870,6 @@ export default function Home() {
       >
         <div className="relative mx-auto max-w-6xl">
           <div className="mx-auto mb-8 max-w-2xl text-center md:mb-12">
-              {/* <span className="inline-flex items-center gap-2 rounded-full border border-[#d4a03c]/60 bg-[#d4a03c]/15 px-4 py-1.5 text-[11px] font-extrabold uppercase tracking-[.16em] text-[#f1cf86] md:text-xs">
-                <span className="h-2 w-2 rounded-full bg-[#f1cf86]" />
-                Presale is open
-              </span> */}
-
             <h2 className="mt-4 text-[38px] font-black leading-[1.05] text-white md:text-6xl">
               Get Your Tickets
             </h2>
