@@ -15,17 +15,6 @@ const IG_URL =
   "https://www.instagram.com/pestarakyatuum?igsi=MWdpcDZjamV3bml1bA==";
 const EVENT_DATE = "2026-12-18T00:00:00+08:00";
 
-/* ---------------------------------------------------------------------
-   FLASH SALE
-   - enabled : true / false  (matikan manual kapan saja)
-   - endsAt  : waktu berakhir. Setelah lewat, harga otomatis balik normal.
-   Harga flash diatur di TIERS lewat field `flashPrice`.
-   --------------------------------------------------------------------- */
-const FLASH = {
-  enabled: true,
-  endsAt: "2026-12-07T22:00:00+08:00", // <-- GANTI sesuai jadwal flash sale 
-};
-
 type Theme = "green" | "maroon" | "gold";
 
 type Tier = {
@@ -33,13 +22,11 @@ type Tier = {
   badge: string;
   name: string;
   tagline: string;
-  price: string; // harga normal
-  flashPrice?: string; // harga saat flash sale
-  normalPrice?: string; // harga kalau beli satuan (dipakai saat TIDAK flash sale)
-  save?: string; // label hemat (dipakai saat TIDAK flash sale)
+  price: string;
+  normalPrice?: string; // harga kalau beli satuan (untuk coret)
+  save?: string; // label hemat
   theme: Theme;
   people: number; // jumlah avatar
-  slots?: number; // jumlah slot (untuk hitung harga per orang)
   bonus?: boolean; // bubble "+1"
   vip?: boolean;
   featured?: boolean; // kartu disorot
@@ -107,7 +94,6 @@ const TIERS: Tier[] = [
     name: "Nyok",
     tagline: "1 ticket for 1 person",
     price: "12",
-    flashPrice: "9",
     theme: "green",
     people: 1,
     perkTitle: "What you get",
@@ -133,17 +119,14 @@ const TIERS: Tier[] = [
     name: "Gandengan",
     tagline: "1 bundle for 2 people",
     price: "20",
-    flashPrice: "17",
     normalPrice: "24",
     save: "Save RM4",
     theme: "gold",
     people: 2,
-    slots: 2,
     ribbon: "Better together",
     perkTitle: "Each person gets",
     perks: ["Mineral water", "Snack"],
     note: "Benefits for the first 200 people only.",
-    soldOut : true
   },
   {
     id: "ramean",
@@ -151,12 +134,10 @@ const TIERS: Tier[] = [
     name: "Ramean",
     tagline: "Pay for 4, get 5 slots",
     price: "48",
-    flashPrice: "40",
     normalPrice: "60",
     save: "Save RM12",
     theme: "maroon",
     people: 4,
-    slots: 5,
     bonus: true,
     featured: true,
     ribbon: "Best value · 1 free slot",
@@ -268,38 +249,7 @@ const NAV = [
 
 const ACCENT = "text-[#FFFFFF]";
 
-/* =====================================================================
-   HELPERS
-   ===================================================================== */
-
-/** Sisa waktu (ms) menuju target. null = belum dihitung (SSR). */
-function useTimeLeft(iso: string) {
-  const [left, setLeft] = useState<number | null>(null);
-
-  useEffect(() => {
-    const end = new Date(iso).getTime();
-    const tick = () => setLeft(Math.max(0, end - Date.now()));
-    tick();
-    const id = setInterval(tick, 1000);
-    return () => clearInterval(id);
-  }, [iso]);
-
-  return left;
-}
-
-function fmtLeft(ms: number | null) {
-  if (ms === null) return "--";
-  const s = Math.floor(ms / 1000);
-  const d = Math.floor(s / 86400);
-  const h = String(Math.floor((s % 86400) / 3600)).padStart(2, "0");
-  const m = String(Math.floor((s % 3600) / 60)).padStart(2, "0");
-  const sec = String(s % 60).padStart(2, "0");
-  return `${d > 0 ? `${d}d ` : ""}${h}:${m}:${sec}`;
-}
-
-const FLASH_TIERS = TIERS.filter((t) => t.flashPrice && !t.soldOut);
-const LOWEST_FLASH = Math.min(...FLASH_TIERS.map((t) => Number(t.flashPrice)));
-const LOWEST_NORMAL = Math.min(
+const LOWEST_PRICE = Math.min(
   ...TIERS.filter((t) => !t.soldOut).map((t) => Number(t.price)),
 );
 
@@ -321,19 +271,6 @@ function TicketIcon({ className }: { className?: string }) {
     >
       <path d="M4 6h16a1 1 0 0 1 1 1v3a2 2 0 0 0 0 4v3a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-3a2 2 0 0 0 0-4V7a1 1 0 0 1 1-1z" />
       <path d="M14 7.5v9" strokeDasharray="2 2.2" />
-    </svg>
-  );
-}
-
-function BoltIcon({ className }: { className?: string }) {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="currentColor"
-      className={className}
-      aria-hidden
-    >
-      <path d="M13.5 2 4 14h6.2l-1.2 8L19 9.5h-6.3L13.5 2z" />
     </svg>
   );
 }
@@ -439,23 +376,9 @@ function AvatarGroup({ tier }: { tier: Tier }) {
    TICKET CARD
    ===================================================================== */
 
-function TicketCard({ tier, flash }: { tier: Tier; flash: boolean }) {
+function TicketCard({ tier }: { tier: Tier }) {
   const t = THEMES[tier.theme];
   const sold = !!tier.soldOut;
-  const onFlash = flash && !!tier.flashPrice && !sold;
-
-  const shownPrice = onFlash ? tier.flashPrice! : tier.price;
-  const struckPrice = onFlash ? tier.price : tier.normalPrice;
-  const saveText = onFlash
-    ? `Save RM${Number(tier.price) - Number(tier.flashPrice)}`
-    : tier.save;
-  const percent = onFlash
-    ? Math.round((1 - Number(tier.flashPrice) / Number(tier.price)) * 100)
-    : 0;
-  const perPerson =
-    tier.slots && tier.slots > 1
-      ? (Number(shownPrice) / tier.slots).toFixed(2)
-      : null;
 
   return (
     <article
@@ -463,27 +386,19 @@ function TicketCard({ tier, flash }: { tier: Tier; flash: boolean }) {
       className={`group relative flex flex-col overflow-hidden rounded-3xl border-2 bg-[#f6f0df] transition duration-300 ${t.border} ${
         sold
           ? "shadow-[0_22px_44px_-22px_rgba(0,0,0,.85)]"
-          : onFlash || tier.featured
+          : tier.featured
             ? "shadow-[0_0_0_4px_rgba(212,160,60,.55),0_26px_50px_-18px_rgba(212,160,60,.45)] md:hover:-translate-y-1"
             : "shadow-[0_22px_44px_-22px_rgba(0,0,0,.85)] md:hover:-translate-y-1"
       }`}
     >
       <div className={t.tumpal} />
 
-      {onFlash ? (
-        <div className="flex items-center justify-center gap-1.5 bg-[#d4a03c] px-4 py-1.5 text-center text-[11px] font-extrabold uppercase tracking-[.14em] text-[#2c2013]">
-          <BoltIcon className="h-3.5 w-3.5" />
-          Flash sale
+      {tier.ribbon && !sold && (
+        <div
+          className={`px-4 py-1.5 text-center text-[11px] font-extrabold uppercase tracking-[.14em] text-[#f6f0df] ${t.ribbon}`}
+        >
+          {tier.ribbon}
         </div>
-      ) : (
-        tier.ribbon &&
-        !sold && (
-          <div
-            className={`px-4 py-1.5 text-center text-[11px] font-extrabold uppercase tracking-[.14em] text-[#f6f0df] ${t.ribbon}`}
-          >
-            {tier.ribbon}
-          </div>
-        )
       )}
 
       {sold && (
@@ -559,7 +474,7 @@ function TicketCard({ tier, flash }: { tier: Tier; flash: boolean }) {
       <div className="flex flex-col gap-4 p-5 lg:p-6">
         <div className={sold ? "opacity-45 grayscale" : ""}>
           <span className="text-[11px] font-extrabold uppercase tracking-[.2em] text-[#4a3d2c]/70">
-            {onFlash ? "Flash price" : "Price"}
+            Price
           </span>
 
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -570,35 +485,23 @@ function TicketCard({ tier, flash }: { tier: Tier; flash: boolean }) {
             >
               <span className="text-xl font-black">RM</span>
               <span className="text-[56px] font-black leading-none">
-                {shownPrice}
+                {tier.price}
               </span>
             </p>
 
-            {struckPrice && (
+            {tier.normalPrice && (
               <div className="flex flex-col items-start gap-1">
                 <s className="text-sm font-bold text-[#4a3d2c]/60">
-                  RM{struckPrice}
+                  RM{tier.normalPrice}
                 </s>
                 <span
                   className={`rounded-full px-2.5 py-0.5 text-[11px] font-extrabold uppercase tracking-wide text-[#f6f0df] ${t.badge}`}
                 >
-                  {saveText}
+                  {tier.save}
                 </span>
               </div>
             )}
-
-            {onFlash && (
-              <span className="ml-auto grid h-14 w-14 -rotate-12 place-items-center rounded-full bg-[#d4a03c] text-base font-black leading-none text-[#2c2013] shadow-[0_4px_0_rgba(0,0,0,.2)]">
-                -{percent}%
-              </span>
-            )}
           </div>
-
-          {perPerson && !sold && (
-            <p className="mt-1.5 text-[13px] font-bold text-[#4a3d2c]/80">
-              About RM{perPerson} per person
-            </p>
-          )}
         </div>
 
         {sold ? (
@@ -618,12 +521,8 @@ function TicketCard({ tier, flash }: { tier: Tier; flash: boolean }) {
             rel="noopener noreferrer"
             className={`inline-flex min-h-[54px] w-full items-center justify-center gap-2.5 rounded-xl px-7 text-sm font-extrabold uppercase tracking-wide text-[#f6f0df] shadow-[0_4px_0_rgba(0,0,0,.25)] transition hover:-translate-y-0.5 hover:brightness-110 active:translate-y-0.5 active:shadow-none ${t.btn}`}
           >
-            {onFlash ? (
-              <BoltIcon className="h-5 w-5 text-[#f1cf86]" />
-            ) : (
-              <TicketIcon className="h-5 w-5" />
-            )}
-            {onFlash ? "Grab Flash Deal" : "Buy Ticket"}
+            <TicketIcon className="h-5 w-5" />
+            Buy Ticket
           </a>
         )}
       </div>
@@ -644,18 +543,20 @@ function TicketCard({ tier, flash }: { tier: Tier; flash: boolean }) {
 }
 
 /* =====================================================================
-   COUNTDOWN BOXES (event & flash sale)
+   COUNTDOWN
    ===================================================================== */
 
-function CountdownBoxes({
-  left,
-  gold = false,
-  small = false,
-}: {
-  left: number | null;
-  gold?: boolean;
-  small?: boolean;
-}) {
+function Countdown() {
+  const [left, setLeft] = useState<number | null>(null);
+
+  useEffect(() => {
+    const tick = () =>
+      setLeft(Math.max(0, new Date(EVENT_DATE).getTime() - Date.now()));
+    tick();
+    const id = setInterval(tick, 1000);
+    return () => clearInterval(id);
+  }, []);
+
   const s = left === null ? 0 : Math.floor(left / 1000);
   const units = [
     { label: "Days", value: Math.floor(s / 86400) },
@@ -666,26 +567,15 @@ function CountdownBoxes({
 
   return (
     <div
-      className={`mx-auto grid w-fit grid-cols-4 ${small ? "gap-2" : "gap-2.5 md:gap-4"}`}
+      className="mx-auto grid w-fit grid-cols-4 gap-2.5 md:gap-4"
+      aria-label="Countdown to the event"
     >
       {units.map((u) => (
         <div
           key={u.label}
-          className={`rounded-xl border border-dashed text-center ${
-            gold
-              ? "border-[#d4a03c]/60 bg-[#d4a03c]/10"
-              : "border-[#f6f0df]/35 bg-white/5"
-          } ${
-            small
-              ? "w-16 px-2 py-2 md:w-20"
-              : "w-[68px] px-2 py-2.5 md:w-24 md:py-3.5"
-          }`}
+          className="w-[68px] rounded-xl border border-dashed border-[#f6f0df]/35 bg-white/5 px-2 py-2.5 text-center md:w-24 md:py-3.5"
         >
-          <div
-            className={`font-black tabular-nums ${
-              gold ? "text-[#f1cf86]" : "text-white"
-            } ${small ? "text-2xl md:text-3xl" : "text-2xl md:text-4xl"}`}
-          >
+          <div className="text-2xl font-black tabular-nums text-white md:text-4xl">
             {left === null ? "--" : String(u.value).padStart(2, "0")}
           </div>
           <div className="mt-0.5 text-[10px] font-extrabold uppercase tracking-[.16em] text-[#f6f0df]/60 md:text-[11px]">
@@ -698,77 +588,10 @@ function CountdownBoxes({
 }
 
 /* =====================================================================
-   FLASH SALE BANNER (di atas kartu tiket)
-   ===================================================================== */
-
-function FlashBanner({ left }: { left: number | null }) {
-  return (
-    <div className="relative mx-auto mb-10 max-w-4xl overflow-hidden rounded-3xl border-2 border-[#d4a03c] bg-[linear-gradient(135deg,#2a0d12,#4a1119_55%,#2a0d12)] p-6 text-center shadow-[0_0_0_4px_rgba(212,160,60,.2),0_30px_60px_-30px_rgba(212,160,60,.5)] md:mb-14 md:p-9">
-      <div className="pointer-events-none absolute -left-10 -top-10 h-40 w-40 rounded-full bg-[#d4a03c]/20 blur-3xl" />
-      <div className="pointer-events-none absolute -bottom-10 -right-10 h-40 w-40 rounded-full bg-[#8c1f2b]/50 blur-3xl" />
-
-      <div className="relative">
-        <span className="pulse-ring inline-flex items-center gap-2 rounded-full bg-[#d4a03c] px-4 py-1.5 text-[11px] font-extrabold uppercase tracking-[.2em] text-[#2c2013] md:text-xs">
-          <BoltIcon className="h-4 w-4" />
-          Flash sale
-        </span>
-
-        <h3 className="mt-4 text-[32px] font-black leading-[1.05] text-white md:text-5xl">
-          Tickets from RM{LOWEST_FLASH}
-        </h3>
-        <p className="mt-2 text-sm font-semibold text-[#f6f0df]/75 md:text-base">
-          Limited-time prices. When the timer hits zero, prices go back to
-          normal.
-        </p>
-
-        {/* Chip harga */}
-        <ul className="mt-5 flex flex-wrap items-center justify-center gap-2.5 md:mt-6 md:gap-3">
-          {FLASH_TIERS.map((t) => (
-            <li
-              key={t.id}
-              className="rounded-full border border-dashed border-[#d4a03c]/60 bg-[#d4a03c]/10 px-4 py-2 text-sm font-bold text-[#f6f0df] md:text-base"
-            >
-              <span className="text-[#f6f0df]/75">{t.badge}</span>{" "}
-              <s className="text-[#f6f0df]/50">RM{t.price}</s>{" "}
-              <span className="font-black text-[#f1cf86]">
-                RM{t.flashPrice}
-              </span>
-            </li>
-          ))}
-        </ul>
-
-        <p className="mt-6 text-[11px] font-extrabold uppercase tracking-[.2em] text-[#f6f0df]/60">
-          Flash sale ends in
-        </p>
-        <div className="mt-3">
-          <CountdownBoxes left={left} gold small />
-        </div>
-      </div>
-    </div>
-  );
-}
-
-/* =====================================================================
    BUNDLE PROMO (bandingkan reguler vs bundle)
    ===================================================================== */
 
-function BundlePromo({ flash }: { flash: boolean }) {
-  const regular = TIERS.find((t) => t.id === "nyok")!;
-  const couple = TIERS.find((t) => t.id === "gandengan")!;
-  const gank = TIERS.find((t) => t.id === "ramean")!;
-
-  const regularUnit = Number(flash ? regular.flashPrice : regular.price);
-  const gankPrice = Number(flash ? gank.flashPrice : gank.price);
-  const couplePrice = Number(flash ? couple.flashPrice : couple.price);
-
-  // Normal: 4 x Regular (4 slot) vs Ramean (5 slot).
-  // Flash : 5 x Regular (5 slot) vs Ramean (5 slot), supaya adil sama-sama 5 slot.
-  const compareCount = flash ? 5 : 4;
-  const regularTotal = regularUnit * compareCount;
-  const gankSlots = gank.slots ?? 5;
-  const gankPerPerson = (gankPrice / gankSlots).toFixed(2);
-  const coupleRegularTotal = regularUnit * 2;
-
+function BundlePromo() {
   return (
     <section
       id="bundle"
@@ -780,29 +603,24 @@ function BundlePromo({ flash }: { flash: boolean }) {
             Come together, pay less.
           </h2>
           <p className="mt-3 text-sm font-semibold text-[#f6f0df]/75 md:text-base">
-            {flash
-              ? `Bring your friends and the price per head drops. The Ramean bundle gives you ${gankSlots} slots for RM${gankPrice}, cheaper than ${gankSlots} Regular tickets.`
-              : "Bring your friends and the price per head drops. The Ramean bundle costs the same as 4 Regular tickets, but you get 5 slots."}
+            Bring your friends and the price per head drops. The Ramean bundle
+            costs the same as 4 Regular tickets, but you get 5 slots.
           </p>
         </div>
 
         <div className="mt-9 grid gap-5 md:mt-12 md:grid-cols-[1fr_auto_1fr] md:items-stretch md:gap-4">
-          {/* Regular */}
+          {/* Regular x4 */}
           <div className="rounded-2xl border-2 border-dashed border-white/25 bg-white/[.04] p-6 text-center">
             <p className="text-xs font-extrabold uppercase tracking-[.16em] text-[#f6f0df]/60">
-              {compareCount} x Regular
+              4 x Regular
             </p>
             <p className="mt-3 flex items-baseline justify-center gap-1.5 text-white">
               <span className="text-xl font-black">RM</span>
-              <span className="text-6xl font-black leading-none">
-                {regularTotal}
-              </span>
+              <span className="text-6xl font-black leading-none">48</span>
             </p>
-            <p className="mt-4 text-lg font-black text-[#f6f0df]">
-              {compareCount} slots
-            </p>
+            <p className="mt-4 text-lg font-black text-[#f6f0df]">4 slots</p>
             <p className="mt-1 text-sm font-semibold text-[#f6f0df]/60">
-              RM{regularUnit} per person
+              RM12 per person
             </p>
           </div>
 
@@ -813,31 +631,25 @@ function BundlePromo({ flash }: { flash: boolean }) {
           {/* Ramean */}
           <div className="relative rounded-2xl border-2 border-[#d4a03c] bg-[#f6f0df] p-6 text-center shadow-[0_0_0_4px_rgba(212,160,60,.25)]">
             <span className="absolute -top-3.5 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-[#6a1620] px-4 py-1 text-[11px] font-extrabold uppercase tracking-[.14em] text-[#f6f0df]">
-              {flash ? `Save RM${regularTotal - gankPrice}` : "+1 free slot"}
+              +1 free slot
             </span>
             <p className="text-xs font-extrabold uppercase tracking-[.16em] text-[#6a1620]">
               Ramean Bundle
             </p>
             <p className="mt-3 flex items-baseline justify-center gap-1.5 text-[#2c2013]">
               <span className="text-xl font-black">RM</span>
-              <span className="text-6xl font-black leading-none">
-                {gankPrice}
-              </span>
+              <span className="text-6xl font-black leading-none">48</span>
             </p>
-            <p className="mt-4 text-lg font-black text-[#6a1620]">
-              {gankSlots} slots
-            </p>
+            <p className="mt-4 text-lg font-black text-[#6a1620]">5 slots</p>
             <p className="mt-1 text-sm font-semibold text-[#4a3d2c]">
-              About RM{gankPerPerson} per person
+              About RM9.60 per person
             </p>
           </div>
         </div>
 
         <div className="mx-auto mt-6 flex max-w-2xl flex-col items-center gap-2 rounded-2xl border border-dashed border-[#d4a03c]/60 bg-[#d4a03c]/10 px-5 py-4 text-center text-sm font-bold text-[#f6f0df] md:flex-row md:justify-between md:text-left">
           <span>
-            {flash
-              ? `Just two of you? The Gandengan couple bundle is RM${couplePrice} instead of RM${coupleRegularTotal}.`
-              : "Just two of you? The Gandengan couple bundle is RM20 instead of RM24."}
+            Just two of you? The Gandengan couple bundle is RM20 instead of RM24.
           </span>
           <a
             href="#tickets"
@@ -856,12 +668,6 @@ function BundlePromo({ flash }: { flash: boolean }) {
    ===================================================================== */
 
 export default function Home() {
-  const eventLeft = useTimeLeft(EVENT_DATE);
-  const flashLeft = useTimeLeft(FLASH.endsAt);
-
-  // Aktif selama enabled dan waktu belum habis (null = belum dihitung, anggap aktif)
-  const flash = FLASH.enabled && (flashLeft === null || flashLeft > 0);
-
   return (
     <main
       className="min-h-screen bg-[#131211] pb-20 text-[#f6f0df] md:pb-0"
@@ -902,23 +708,6 @@ export default function Home() {
       `}</style>
 
       {/* ===============================================================
-          ANNOUNCEMENT BAR (flash sale)
-          =============================================================== */}
-
-      {flash && (
-        <a
-          href="#tickets"
-          className="flex flex-wrap items-center justify-center gap-x-3 gap-y-0.5 bg-[#d4a03c] px-4 py-2 text-center text-xs font-extrabold uppercase tracking-wide text-[#2c2013] transition hover:brightness-105 md:text-[13px]"
-        >
-          <span className="inline-flex items-center gap-1.5">
-            <BoltIcon className="h-4 w-4" />
-            Flash sale · tickets from RM{LOWEST_FLASH}
-          </span>
-          <span className="tabular-nums">Ends in {fmtLeft(flashLeft)}</span>
-        </a>
-      )}
-
-      {/* ===============================================================
           NAVBAR
           =============================================================== */}
 
@@ -943,10 +732,9 @@ export default function Home() {
 
           <a
             href="#tickets"
-            className="pulse-ring hidden items-center gap-1.5 rounded-lg bg-[#6a1620] px-4 py-2 text-xs font-extrabold uppercase tracking-wide text-[#f6f0df] shadow-[0_3px_0_rgba(0,0,0,.35)] transition hover:brightness-110 md:inline-flex"
+            className="pulse-ring hidden rounded-lg bg-[#6a1620] px-4 py-2 text-xs font-extrabold uppercase tracking-wide text-[#f6f0df] shadow-[0_3px_0_rgba(0,0,0,.35)] transition hover:brightness-110 md:inline-block"
           >
-            {flash && <BoltIcon className="h-3.5 w-3.5 text-[#f1cf86]" />}
-            {flash ? "Flash Sale" : "Get Tickets"}
+            Get Tickets
           </a>
 
           <details className="group md:hidden">
@@ -1059,12 +847,8 @@ export default function Home() {
                   href="#tickets"
                   className="inline-flex min-h-12 w-full items-center justify-center gap-2.5 rounded-xl bg-[#6a1620] px-6 text-sm font-extrabold uppercase tracking-wide text-[#f6f0df] shadow-[0_4px_0_rgba(0,0,0,.22)] transition hover:-translate-y-0.5 hover:brightness-110 sm:w-fit"
                 >
-                  {flash ? (
-                    <BoltIcon className="h-5 w-5 text-[#f1cf86]" />
-                  ) : (
-                    <TicketIcon className="h-5 w-5" />
-                  )}
-                  {flash ? `Flash Sale from RM${LOWEST_FLASH}` : "Get Your Tickets"}
+                  <TicketIcon className="h-5 w-5" />
+                  Get Your Tickets
                 </a>
                 <a
                   href="#bundle"
@@ -1100,18 +884,16 @@ export default function Home() {
             </p>
           </div>
 
-          {flash && <FlashBanner left={flashLeft} />}
-
           <div className="mb-10 md:mb-14">
             <p className="mb-3 text-center text-[11px] font-extrabold uppercase tracking-[.2em] text-[#f6f0df]/60">
               Event starts in
             </p>
-            <CountdownBoxes left={eventLeft} />
+            <Countdown />
           </div>
 
           <div className="mx-auto grid max-w-md gap-7 sm:max-w-none sm:grid-cols-2 xl:grid-cols-4 xl:gap-5">
             {TIERS.map((tier) => (
-              <TicketCard key={tier.id} tier={tier} flash={flash} />
+              <TicketCard key={tier.id} tier={tier} />
             ))}
           </div>
 
@@ -1141,7 +923,7 @@ export default function Home() {
           BUNDLE PROMO
           =============================================================== */}
 
-      <BundlePromo flash={flash} />
+      <BundlePromo />
 
       {/* ===============================================================
           GLOSSARY
@@ -1393,20 +1175,10 @@ export default function Home() {
       <div className="fixed inset-x-0 bottom-0 z-40 border-t border-white/10 bg-[#131211]/95 px-3 py-2.5 backdrop-blur md:hidden">
         <a
           href="#tickets"
-          className={`pulse-ring flex min-h-12 items-center justify-center gap-2.5 rounded-xl text-sm font-extrabold uppercase tracking-wide shadow-[0_3px_0_rgba(0,0,0,.35)] ${
-            flash
-              ? "bg-[#d4a03c] text-[#2c2013]"
-              : "bg-[#6a1620] text-[#f6f0df]"
-          }`}
+          className="pulse-ring flex min-h-12 items-center justify-center gap-2.5 rounded-xl bg-[#6a1620] text-sm font-extrabold uppercase tracking-wide text-[#f6f0df] shadow-[0_3px_0_rgba(0,0,0,.35)]"
         >
-          {flash ? (
-            <BoltIcon className="h-5 w-5" />
-          ) : (
-            <TicketIcon className="h-5 w-5" />
-          )}
-          {flash
-            ? `Flash Sale from RM${LOWEST_FLASH}`
-            : `Get Tickets from RM${LOWEST_NORMAL}`}
+          <TicketIcon className="h-5 w-5" />
+          Get Tickets from RM{LOWEST_PRICE}
         </a>
       </div>
     </main>
