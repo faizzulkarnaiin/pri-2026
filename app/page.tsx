@@ -143,6 +143,7 @@ const TIERS: Tier[] = [
     perkTitle: "Each person gets",
     perks: ["Mineral water", "Snack"],
     note: "Benefits for the first 200 people only.",
+    soldOut : true
   },
   {
     id: "ramean",
